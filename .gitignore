@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+**/.env**
+****/.env.***
+**!**/.env.example
+**/node_modules/
+**/dist/
+**/build/
+**/coverage/
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
+server/scripts/create-first-admin.js
