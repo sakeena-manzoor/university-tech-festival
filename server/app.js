@@ -21,6 +21,10 @@ dotenv.config({
 });
 
 const app = express();
+const clientDistPath = fileURLToPath(new URL("../client/dist", import.meta.url));
+const clientIndexPath = fileURLToPath(
+  new URL("../client/dist/index.html", import.meta.url)
+);
 const allowedOrigins = new Set(
   [
     process.env.CLIENT_ORIGIN,
@@ -37,7 +41,10 @@ app.use(
   })
 );
 app.use(express.json());
-app.use(async (req, res, next) => {
+app.get("/api/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+app.use("/api", async (req, res, next) => {
   try {
     await connectDB();
     return next();
@@ -54,11 +61,23 @@ app.use("/api/festival", festivalRoutes);
 app.use("/api/organizer", organizerRoutes);
 app.use("/api/registrations", registrationRoutes);
 
-app.get("/", (req, res) => {
-  res.send("University Technology Festival API is running!");
-});
-
 app.use("/api", apiNotFoundHandler);
+
+if (process.env.NODE_ENV === "production") {
+  app.use(express.static(clientDistPath));
+  app.get("/{*path}", (req, res, next) => {
+    if (!req.accepts("html")) return next();
+
+    return res.sendFile(clientIndexPath, (error) => {
+      if (error) next(error);
+    });
+  });
+} else {
+  app.get("/", (req, res) => {
+    res.send("University Technology Festival API is running!");
+  });
+}
+
 app.use(apiErrorHandler);
 
 export default app;
