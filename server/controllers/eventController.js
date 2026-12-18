@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import Festival from "../models/Festival.js";
 import { getEventState } from "../utils/eventState.js";
@@ -627,12 +628,25 @@ export const publishEvent = async (req, res, next) => {
       });
     }
 
-    event.isPublished = true;
-    await event.save();
+    const datesWereLocked = festival.datesLocked;
+    let session;
+    try {
+      session = await mongoose.startSession();
+      await session.withTransaction(async () => {
+        event.isPublished = true;
+        await event.save({ session });
 
-    if (!festival.datesLocked) {
-      festival.datesLocked = true;
-      await festival.save();
+        if (!datesWereLocked) {
+          festival.datesLocked = true;
+          await festival.save({ session });
+        }
+      });
+    } catch (error) {
+      event.isPublished = false;
+      festival.datesLocked = datesWereLocked;
+      throw error;
+    } finally {
+      if (session) await session.endSession();
     }
 
     return res.status(200).json({ event });

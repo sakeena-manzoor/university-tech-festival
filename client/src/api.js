@@ -1,4 +1,6 @@
-export const API_BASE_URL = "http://localhost:5000";
+export const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, "") ||
+  (import.meta.env.DEV ? "http://localhost:5000" : "");
 export const AUTH_TOKEN_KEY = "utf.auth.token";
 
 export const getStoredToken = () => window.localStorage.getItem(AUTH_TOKEN_KEY);

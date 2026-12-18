@@ -7,11 +7,13 @@ import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import Festival from "../models/Festival.js";
 import User from "../models/User.js";
+import { apiErrorHandler } from "../middleware/errorHandler.js";
 import eventRoutes from "../routes/eventRoutes.js";
 
 const originalJwtSecret = process.env.JWT_SECRET;
 process.env.JWT_SECRET = randomBytes(32).toString("hex");
 
+const originalStartSession = mongoose.startSession;
 const users = new Map();
 const storedEvents = [];
 const festival = new Festival({
@@ -29,6 +31,7 @@ const originalFestivalSave = Festival.prototype.save;
 
 let eventSaveCount = 0;
 let festivalSaveCount = 0;
+let failFestivalSave = false;
 
 const makeQuery = (result) => {
   const query = Promise.resolve(result);
@@ -39,6 +42,30 @@ const makeQuery = (result) => {
 };
 
 User.findById = (id) => makeQuery(users.get(id) || null);
+mongoose.startSession = async () => ({
+  withTransaction: async (operation) => {
+    const eventStates = storedEvents.map((event) => [
+      event,
+      event.isPublished
+    ]);
+    const datesLocked = festival.datesLocked;
+    const savedEvents = eventSaveCount;
+    const savedFestivals = festivalSaveCount;
+
+    try {
+      return await operation();
+    } catch (error) {
+      for (const [event, isPublished] of eventStates) {
+        event.isPublished = isPublished;
+      }
+      festival.datesLocked = datesLocked;
+      eventSaveCount = savedEvents;
+      festivalSaveCount = savedFestivals;
+      throw error;
+    }
+  },
+  endSession: async () => {}
+});
 Event.findOne = (filter) =>
   makeQuery(
     storedEvents.find(
@@ -88,6 +115,10 @@ Event.prototype.save = async function () {
 };
 Festival.findOne = () => makeQuery(festival);
 Festival.prototype.save = async function () {
+  if (failFestivalSave) {
+    failFestivalSave = false;
+    throw new Error("Simulated festival lock write failure");
+  }
   await this.validate();
   festivalSaveCount += 1;
   return this;
@@ -109,6 +140,7 @@ const tokenFor = (id) =>
 const app = express();
 app.use(express.json());
 app.use("/api/events", eventRoutes);
+app.use(apiErrorHandler);
 const server = app.listen(0, "127.0.0.1");
 await once(server, "listening");
 
@@ -215,6 +247,28 @@ try {
   assert.equal(changeCode.status, 400);
   assert.equal(snapshot(ownedDraft), immutableCodeSnapshot);
   console.log("PASS: event code cannot be changed");
+
+  const lockFailureDraft = saveSeed(makeEvent("LOCKFAIL1"));
+  const eventSavesBeforeLockFailure = eventSaveCount;
+  const festivalSavesBeforeLockFailure = festivalSaveCount;
+  failFestivalSave = true;
+  const lockFailureResponse = await request(
+    "POST",
+    "/LOCKFAIL1/publish"
+  );
+  assert.equal(lockFailureResponse.status, 500);
+  assert.match(
+    lockFailureResponse.headers.get("content-type"),
+    /application\/json/
+  );
+  assert.deepEqual(await lockFailureResponse.json(), {
+    message: "Internal server error."
+  });
+  assert.equal(lockFailureDraft.isPublished, false);
+  assert.equal(festival.datesLocked, false);
+  assert.equal(eventSaveCount, eventSavesBeforeLockFailure);
+  assert.equal(festivalSaveCount, festivalSavesBeforeLockFailure);
+  console.log("PASS: failed festival lock save rolls back event publication");
 
   const readyDraft = saveSeed(makeEvent("READY1"));
   const publishBeforeOpening = await request("POST", "/READY1/publish");
@@ -411,6 +465,7 @@ try {
   });
 
   User.findById = originalUserFindById;
+  mongoose.startSession = originalStartSession;
   Event.find = originalEventFind;
   Event.findOne = originalEventFindOne;
   Event.prototype.save = originalEventSave;

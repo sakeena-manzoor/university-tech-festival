@@ -1,0 +1,12 @@
+{
+  "name": "university-tech-festival",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=client"
+  }
+}
