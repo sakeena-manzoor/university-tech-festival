@@ -6,6 +6,9 @@
     "client",
     "server"
   ],
+  "dependencies": {
+    "express": "^5.3.0"
+  },
   "scripts": {
     "build": "npm run build --workspace=client"
   }
