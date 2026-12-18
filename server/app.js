@@ -21,9 +21,13 @@ dotenv.config({
 });
 
 const app = express();
-const clientDistPath = fileURLToPath(new URL("../client/dist", import.meta.url));
+const frontendBuildPath =
+  process.env.VERCEL === "1" ? "../public" : "../client/dist";
+const clientDistPath = fileURLToPath(
+  new URL(frontendBuildPath, import.meta.url)
+);
 const clientIndexPath = fileURLToPath(
-  new URL("../client/dist/index.html", import.meta.url)
+  new URL(`${frontendBuildPath}/index.html`, import.meta.url)
 );
 const allowedOrigins = new Set(
   [

@@ -2,6 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "express",
   "buildCommand": "npm run build --workspace=client -- --outDir ../public --emptyOutDir",
+  "functions": {
+    "index.js": {
+      "includeFiles": "public/index.html"
+    }
+  },
   "rewrites": [
     {
       "source": "/",
