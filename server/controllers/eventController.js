@@ -4,7 +4,7 @@ import Festival from "../models/Festival.js";
 import { getEventState } from "../utils/eventState.js";
 
 const publicEventFields =
-  "code title description format capacity fee openingAt closingAt organizer";
+  "code title description format capacity fee openingAt closingAt organizer isPublished";
 const dateTimeWithZone =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:\d{2})$/i;
 const pageSize = 6;

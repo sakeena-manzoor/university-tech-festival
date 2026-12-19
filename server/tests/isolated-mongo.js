@@ -82,6 +82,12 @@ try {
     );
     assert.equal((await clock("2027-01-01T10:00")).http, 200);
   });
+  await test("public catalog projects the publication flag for Open filtering", async () => {
+    const response = await fetch(base + "/api/events?state=Open");
+    const catalog = await response.json();
+    assert.equal(catalog.totalCount, codes.length);
+    assert.ok(catalog.events.every((event) => event.state === "Open"));
+  });
   await test("concurrent registrations, duplicates, owner privacy and promotion", async () => {
     const results = await Promise.all(
       [0, 1, 2, 3, 4, 0].map((i) => enter(i, "W")),
