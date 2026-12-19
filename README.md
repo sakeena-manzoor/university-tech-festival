@@ -1,55 +1,125 @@
-﻿# University Technology Festival · CSC336 P28
+﻿# University Technology Festival
 
-React and Vite serve a three-day festival with Express, Mongoose and JWT authentication. Public visitors can browse deadlines and filter the catalog. Participants can edit their profile, register individually for workshops and form teams of three to five for competitions. Organizers publish and manage their own events. Administrators manage users and advance the stored Pakistan clock.
+**CSC336 — Web Technologies Terminal Exam | Profile P28 | Tasks 1 & 2**
 
-## Live Demo
+A full-stack MERN application for managing a university technology festival, its events, participants, competition teams and registrations.
 
-[Open the deployed website](https://university-tech-festival-drlm.vercel.app/)
+## Live Application
 
-## GitHub Repository
+- [Production website](https://university-tech-festival-drlm.vercel.app/)
+- [GitHub repository](https://github.com/sakeena-manzoor/university-tech-festival)
+- Branch: `main`
 
-[ university-tech-festival ](https://github.com/sakeena-manzoor/university-tech-festival)
+## Technology Stack
 
-## Technologies Used
+- Frontend: React and Vite
+- Backend: Node.js and Express
+- Database: MongoDB Atlas and Mongoose
+- Authentication: JSON Web Tokens (JWT)
+- Deployment: Vercel (HTTPS)
 
-- **Frontend:** React.js, Vite
-- **Backend:** Node.js, Express.js
-- **Database:** MongoDB
-- **Authentication:** JSON Web Tokens (JWT)
+## Task 1 — Festival Management
 
-## Main Features
+- Public home page, event catalog and event details.
+- Role-based authentication with dashboards for participants, organizers and administrators, plus a judge account page.
+- Administrative user management and a stored festival clock (Asia/Karachi).
+- Organizer-owned event creation, editing and publication.
+- Upcoming, Open and Closed registration states calculated using festival time.
+- Event search, combined filters, sorting and pagination.
 
-- User registration and login
-- Role-based access for participants, organizers, and administrators
-- Festival and event management
-- Event browsing and participant registration
-- Admin dashboard and user management
-- Festival schedule and timing management
+## Task 2 — Registration and Team Management
 
-## Registration
+- Individual workshop registration and team-based competition registration.
+- Competition teams, captaincy transfer, email-address-based invitations and roster management.
+- Capacity, vacancies, confirmed entries, waiting-list size and personal registration allowance.
+- Automatic eligible waiting-list promotion after withdrawals.
+- Persistent entry and invitation history, including original team rosters and outcomes.
+- In-app notifications with persistent read/unread status.
+- Owner-only organizer entry management with withdrawal reasons.
+- Expiration of pending invitations and waiting entries when registration closes.
+- Database-backed concurrency safeguards and responsive, refresh-safe views.
 
-Use My dashboard to find open events and check the three-entry allowance. My teams shows accepted members and pending invitations. Captains invite participants by registered email and submit the entire accepted roster. Waiting and confirmed rosters are locked. Withdraw before closing to unlock a team. Organizers must supply a reason.
+### Assigned P28 Rules
 
-My entries retains submitted rosters, captains and timestamps. Inbox records notices and read status. Organizer Entries shows queue positions and members who have reached their allowance.
+| Rule | P28 configuration |
+| --- | --- |
+| Festival duration | 3 days |
+| Workshop entry | Individual participant |
+| Competition entry | Team of 3–5 accepted members, including captain |
+| Event occupancy | One place per entry |
+| Personal allowance | Up to 3 confirmed entries, including closed events |
+| Waiting entries | Do not consume allowance |
+| Division priority | B → C → A |
+| Equal division | Earlier submission first, including submissions within the same minute |
+| Cross-event promotion | Higher entry fee first; ties by ascending textual event code |
+| Roster and captaincy | Locked while an entry is confirmed or waiting |
+| Time source | Stored administrator-controlled festival clock |
 
-A workshop participant or team uses one place. Every confirmed member uses one personal allowance, including after closing. Full events accept waiting claims. Withdrawal settles open vacancies by descending fee and ascending textual event code. Each queue follows B, C, A and then submission sequence. Blocked claims keep their position. Closing expires invitations and waiting claims at their own event boundary.
+Blocked waiting entries retain their original queue position. Eligible entries can be promoted without displacing existing confirmations.
 
-## Local development
+## Instructor Evaluation
 
-Use Node 24, npm and a MongoDB replica set such as Atlas. Use a separate development database. From the repository root run `npm ci`. Set MONGO_URI and JWT_SECRET privately in server/.env. PORT defaults to 5000. The local Vite origin defaults to http://localhost:5173. CLIENT_ORIGIN can allow another frontend origin. Set VITE_API_BASE_URL only for a separate API host. Keep credentials and account access outside Git.
+Dedicated test accounts are available for the administrator, both organizers and participants in divisions A, B and C. Login details are provided separately through the instructor's private submission channel, in accordance with the Task 2 requirement to keep credentials out of GitHub.
 
-Run `npm run dev --workspace=server` and `npm run dev --workspace=client` in separate terminals. Use an authorized existing administrator account to initialize the clock and create organizers. Register participants through the public form. Publish events before opening and keep closing times before the first festival day. The clock cannot be reversed.
+Suggested demonstration:
 
-## Checks
+1. Sign in as a participant and review the dashboard and remaining allowance.
+2. Browse open workshop WS103 and open competition CP101.
+3. Request an individual workshop place or use the prepared demonstration team for a competition.
+4. Review entry history, invitations and notifications.
+5. Sign in as an organizer to inspect their own event entries.
+6. Sign in as the administrator to review festival settings and user management.
 
-Run from the repository root.
+At the time of Task 2 deployment verification, the stored festival clock was **30 December 2026, 11:00 AM PKT**, and WS103 and CP101 were open. Event availability depends on the stored festival clock.
 
-- `node --test server/tests/*.test.js` runs isolated mocks and registration rules.
-- `npm run lint --workspace=client`
-- `npm run build`
-- `git diff --check`
+## Local Development
 
-For the optional real database and browser tests, build first. In PowerShell run the following commands. The test creates a temporary local replica set and never uses the application database. The first run downloads a MongoDB binary. On Windows it requires the x64 Visual C++ runtime. Omit BROWSER_TEST to skip Edge.
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/sakeena-manzoor/university-tech-festival.git
+cd university-tech-festival
+```
+
+### 2. Install dependencies
+
+Use Node.js 24 and npm. From the repository root, install the root, client and server dependencies using the workspace lockfile.
+
+```bash
+npm ci
+```
+
+### 3. Configure the environment
+
+Set `MONGO_URI` and `JWT_SECRET` in `server/.env`. Use a separate development database on a MongoDB replica set such as Atlas so event transactions work. The API defaults to port 5000 and allows the local Vite origin at `http://localhost:5173`. Override `PORT` or `CLIENT_ORIGIN` if needed.
+
+The client defaults to `http://localhost:5000` in development and the same origin in production. Set `VITE_API_BASE_URL` only when using a different API host. Never commit environment files, passwords or tokens.
+
+### 4. Start the application
+
+Run each command in a separate terminal from the repository root.
+
+```bash
+npm run dev --workspace=server
+```
+
+```bash
+npm run dev --workspace=client
+```
+
+Open the frontend URL displayed by Vite.
+
+## Testing
+
+From the project root, use the existing backend test suite and frontend checks:
+
+```bash
+node --test server/tests/*.test.js
+npm run lint --workspace=client
+npm run build
+```
+
+For optional integration tests, run the following in PowerShell after building the client. The test starts a temporary local MongoDB replica set and downloads a MongoDB binary on first use. On Windows, the binary requires the x64 Visual C++ runtime. Omit the `BROWSER_TEST` line to skip the Edge checks.
 
 ```powershell
 $env:TESTDIR = Join-Path $env:TEMP 'utf-p28-isolated'
@@ -58,14 +128,14 @@ $env:BROWSER_TEST = '1'
 node --test server/tests/isolated-mongo.js
 ```
 
-## Persistence and deployment
+Task 2 implementation verification included Task 1 regressions, focused registration tests, isolated database concurrency and browser integration checks. Production verification covered participant sign-in, workshop and team entries, invitations, withdrawal, notifications, and direct-link refresh.
 
-The festival document gains a private registration book and revision automatically. Each successful action conditionally replaces the book and increments the revision. Conflicts reload and retry. Clock expiry and notices share that write. Event changes use a transaction with the same revision. Old registrations are read as confirmed using their original IDs and timestamps and incorporated on the first successful registration write. Existing collections and indexes stay intact. Review any legacy individual competition registrations before rollout. The old event counter is no longer authoritative. Avoid concurrent writes from older deployments.
+## Security and Deployment
 
-This design suits a small single festival. Monitor document growth against MongoDB's 16 MiB limit. Move history to transactional collections before scaling beyond that limit.
+Vercel uses `index.js` as the Express entry point. The build in `vercel.json` writes the Vite frontend to `public/` and rewrites direct page requests to `index.html` while preserving API and asset routes.
 
-Vercel uses index.js, the existing workspace build and vercel.json SPA rewrites. Configure secrets in Vercel and use same-origin API calls. Before submitting, verify HTTPS, direct links, role access, and both event formats open on the stored clock. Submit the deployment commit and dedicated credentials privately.
+The application uses role-based authorization and authenticated database access. Credentials and environment secrets must remain outside the repository. The production deployment must retain database connectivity during the instructor's evaluation.
 
 ## Project Purpose
 
-This project was developed as part of the University Technology Festival coursework. It provides a web-based platform for organizing festival events and managing participant activities.
+Developed as part of the CSC336 Web Technologies terminal exam, profile P28. Tasks 1 and 2 are implemented in the same application and deployed through the existing Vercel project.
