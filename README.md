@@ -31,7 +31,7 @@ A MERN-stack web application for managing a university technology festival, its 
 | Role | Username / Email | Password |
 |---|---|---|
 | Administrator | `sakeenamanzoor300107@gmail.com` | `sakeena300107` |
-| Organizer | `` | `merhrozmnzr@gmail.com` |`1111111111`|
+| Organizer | `merhrozmnzr@gmail.com` |`1111111111`|
 
 
 ## Run Locally
