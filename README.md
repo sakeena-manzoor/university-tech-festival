@@ -59,7 +59,16 @@ Blocked waiting entries retain their original queue position. Eligible entries c
 
 ## Instructor Evaluation
 
-Dedicated test accounts are available for the administrator, both organizers and participants in divisions A, B and C. Login details are provided separately through the instructor's private submission channel, in accordance with the Task 2 requirement to keep credentials out of GitHub.
+Use these test accounts to sign in during the evaluation. Keep this copy private and remove the passwords before publishing to GitHub.
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `sakeenamanzoor300107@gmail.com` | `sakeena300107` |
+| Organizer 1 | `mehrozmnzr@gmail.com` | `1111111111` |
+| Organizer 2 | `jiaali@gmail.com` | `22222222222` |
+| Participant A | `utf.p28.a@example.com` | `PRwuj2RoVIESpr/7A7fwppYYJrjI` |
+| Participant B | `utf.p28.b@example.com` | `m8ToC37/YUqa1DtKsBSFleTUSm2B` |
+| Participant C | `utf.p28.c@example.com` | `/xFLzOG51BUQhTEqAv2P4jTj7eDW` |
 
 Suggested demonstration:
 
