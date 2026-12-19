@@ -2,6 +2,30 @@
 
 React and Vite serve a three-day festival with Express, Mongoose and JWT authentication. Public visitors can browse deadlines and filter the catalog. Participants can edit their profile, register individually for workshops and form teams of three to five for competitions. Organizers publish and manage their own events. Administrators manage users and advance the stored Pakistan clock.
 
+## Live Demo
+
+[Open the deployed website](https://university-tech-festival-drlm.vercel.app/)
+
+## GitHub Repository
+
+[ university-tech-festival ](https://github.com/sakeena-manzoor/university-tech-festival)
+
+## Technologies Used
+
+- **Frontend:** React.js, Vite
+- **Backend:** Node.js, Express.js
+- **Database:** MongoDB
+- **Authentication:** JSON Web Tokens (JWT)
+
+## Main Features
+
+- User registration and login
+- Role-based access for participants, organizers, and administrators
+- Festival and event management
+- Event browsing and participant registration
+- Admin dashboard and user management
+- Festival schedule and timing management
+
 ## Registration
 
 Use My dashboard to find open events and check the three-entry allowance. My teams shows accepted members and pending invitations. Captains invite participants by registered email and submit the entire accepted roster. Waiting and confirmed rosters are locked. Withdraw before closing to unlock a team. Organizers must supply a reason.
@@ -41,3 +65,7 @@ The festival document gains a private registration book and revision automatical
 This design suits a small single festival. Monitor document growth against MongoDB's 16 MiB limit. Move history to transactional collections before scaling beyond that limit.
 
 Vercel uses index.js, the existing workspace build and vercel.json SPA rewrites. Configure secrets in Vercel and use same-origin API calls. Before submitting, verify HTTPS, direct links, role access, and both event formats open on the stored clock. Submit the deployment commit and dedicated credentials privately.
+
+## Project Purpose
+
+This project was developed as part of the University Technology Festival coursework. It provides a web-based platform for organizing festival events and managing participant activities.
