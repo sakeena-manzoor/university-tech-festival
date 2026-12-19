@@ -1,34 +1,37 @@
-import { useState } from "react";
+import { apiRequest } from "../api.js";
+import { useState, useEffect } from "react";
 
 const roleLinks = {
   guest: [
     { href: "/", label: "Home" },
     { href: "/events", label: "Events" },
     { href: "/signin", label: "Sign in" },
-    { href: "/register", label: "Register", className: "nav-cta" }
+    { href: "/register", label: "Register", className: "nav-cta" },
   ],
   participant: [
     { href: "/", label: "Home" },
     { href: "/events", label: "Events" },
     { href: "/participant/dashboard", label: "My dashboard" },
-    { href: "/profile", label: "My profile" }
+    { href: "/notifications", label: "Inbox" },
+    { href: "/profile", label: "My profile" },
   ],
   organizer: [
     { href: "/", label: "Home" },
     { href: "/events", label: "Events" },
     { href: "/organizer/dashboard", label: "Dashboard" },
-    { href: "/organizer/events", label: "Manage events" }
+    { href: "/organizer/entries", label: "Entries" },
+    { href: "/organizer/events", label: "Manage events" },
   ],
   judge: [
     { href: "/", label: "Home" },
-    { href: "/events", label: "Events" }
+    { href: "/events", label: "Events" },
   ],
   admin: [
     { href: "/", label: "Home" },
     { href: "/events", label: "Events" },
     { href: "/admin/dashboard", label: "Dashboard" },
-    { href: "/admin/users", label: "Users" }
-  ]
+    { href: "/admin/users", label: "Users" },
+  ],
 };
 
 const isActiveLink = (href, currentPath) => {
@@ -40,6 +43,26 @@ const isActiveLink = (href, currentPath) => {
 function Navigation({ currentPath, user, onNavigate, onSignOut }) {
   const [isOpen, setIsOpen] = useState(false);
   const role = user?.role ?? "guest";
+  const [count, setCount] = useState(null);
+  useEffect(() => {
+    if (role !== "participant") return;
+    let live = true;
+    function refresh() {
+      apiRequest("/api/registrations/desk")
+        .then((d) => {
+          if (live) setCount(d.notices.filter((n) => !n.read).length);
+        })
+        .catch(() => {});
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("festival-change", refresh);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("festival-change", refresh);
+    };
+  }, [role, currentPath, user]);
   const links = roleLinks[role] ?? roleLinks.guest;
 
   const handleLinkClick = (event, href) => {
@@ -80,7 +103,7 @@ function Navigation({ currentPath, user, onNavigate, onSignOut }) {
               className={[
                 "nav-link",
                 isActiveLink(link.href, currentPath) ? "is-active" : "",
-                link.className || ""
+                link.className || "",
               ]
                 .filter(Boolean)
                 .join(" ")}
@@ -88,6 +111,9 @@ function Navigation({ currentPath, user, onNavigate, onSignOut }) {
               onClick={(event) => handleLinkClick(event, link.href)}
             >
               {link.label}
+              {link.href === "/notifications" &&
+                count != null &&
+                " (" + count + ")"}
             </a>
           ))}
         </nav>

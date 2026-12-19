@@ -86,6 +86,7 @@ const eventSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    optimisticConcurrency: true,
     toJSON: {
       transform: (document, result) => {
         delete result.registrationCount;

@@ -4,6 +4,8 @@ export const FESTIVAL_TIME_ZONE = "Asia/Karachi";
 export const FESTIVAL_DURATION_DAYS = 3;
 
 const festivalSchema = new mongoose.Schema({
+  book: { type: mongoose.Schema.Types.Mixed, select: false },
+  revision: { type: Number, select: false },
   singletonKey: {
     type: String,
     required: true,

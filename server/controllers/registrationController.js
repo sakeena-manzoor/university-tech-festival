@@ -1,171 +1,181 @@
-import mongoose from "mongoose";
-import Event from "../models/Event.js";
-import Festival from "../models/Festival.js";
+﻿import Event from "../models/Event.js";
+import User from "../models/User.js";
 import Registration from "../models/Registration.js";
+import Festival from "../models/Festival.js";
+import {
+  act,
+  check,
+  emptyBook,
+  occupied,
+  open,
+  queue,
+  blockers,
+} from "../utils/entries.js";
 
-class RegistrationRequestError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-const requireParticipant = (req, res) => {
-  if (req.user.role === "participant") return true;
-
-  res.status(403).json({
-    message: "Only participants can manage event registrations."
-  });
-  return false;
-};
-
-const toRegistrationResponse = (registration, event) => ({
-  id: registration._id.toString(),
-  event: event
-    ? {
-        code: event.code,
-        title: event.title,
-        format: event.format,
-        fee: event.fee,
-        openingAt: event.openingAt,
-        closingAt: event.closingAt
-      }
-    : null,
-  createdAt: registration.createdAt
-});
-
-export const registerForEvent = async (req, res, next) => {
-  if (!requireParticipant(req, res)) return;
-
-  const code = req.params.code.trim().toUpperCase();
-  let session;
-
-  try {
-    session = await mongoose.startSession();
-    let registration;
-    let eventForResponse;
-
-    await session.withTransaction(async () => {
-      const event = await Event.findOne({ code, isPublished: true })
-        .select("code title format fee capacity openingAt closingAt")
-        .session(session);
-
-      if (!event) {
-        throw new RegistrationRequestError(
-          404,
-          "Published event not found."
-        );
-      }
-
-      const festival = await Festival.findOne()
-        .select("festivalClock")
-        .session(session);
-
-      if (!festival) {
-        throw new RegistrationRequestError(
-          409,
-          "Festival clock is not configured."
-        );
-      }
-
-      if (festival.festivalClock < event.openingAt) {
-        throw new RegistrationRequestError(
-          409,
-          "Registration has not opened yet."
-        );
-      }
-
-      if (festival.festivalClock >= event.closingAt) {
-        throw new RegistrationRequestError(
-          409,
-          "Registration is closed."
-        );
-      }
-
-      const existingRegistration = await Registration.findOne({
-        participant: req.user._id,
-        event: event._id
-      }).session(session);
-
-      if (existingRegistration) {
-        throw new RegistrationRequestError(
-          409,
-          "You are already registered for this event."
-        );
-      }
-
-      const eventWithCapacity = await Event.findOneAndUpdate(
-        {
-          _id: event._id,
-          isPublished: true,
-          $or: [
-            { registrationCount: { $lt: event.capacity } },
-            { registrationCount: { $exists: false } }
-          ]
-        },
-        { $inc: { registrationCount: 1 } },
-        { new: true, session }
-      );
-
-      if (!eventWithCapacity) {
-        throw new RegistrationRequestError(
-          409,
-          "This event has reached its capacity."
-        );
-      }
-
-      [registration] = await Registration.create(
-        [
-          {
-            participant: req.user._id,
-            event: event._id
-          }
-        ],
-        { session }
-      );
-      eventForResponse = event;
-    });
-
-    return res.status(201).json({
-      registration: toRegistrationResponse(registration, eventForResponse)
-    });
-  } catch (error) {
-    if (error instanceof RegistrationRequestError) {
-      return res.status(error.status).json({ message: error.message });
-    }
-
-    if (error.code === 11000) {
-      return res.status(409).json({
-        message: "You are already registered for this event."
+async function snapshot() {
+  const festival = await Festival.findOne().select("+book +revision").lean();
+  check(festival, "Festival clock is not configured");
+  const events = await Event.find({ isPublished: true }).lean();
+  const b = festival.book ?? emptyBook();
+  // Import once on first successful write. The old collection stays untouched.
+  if (!festival.book) {
+    for (const r of await Registration.find().sort({ createdAt: 1 }).lean()) {
+      const e = events.find((e) => String(e._id) === String(r.event));
+      check(e, "Review legacy registration with unavailable event");
+      const captain = String(r.participant);
+      b.entries.push({
+        id: String(r._id),
+        code: e.code,
+        captain,
+        members: [captain],
+        status: "Confirmed",
+        time: r.createdAt,
+        confirmed: r.createdAt,
+        legacy: true,
       });
     }
-
-    return next(error);
-  } finally {
-    if (session) await session.endSession();
   }
-};
-
-export const getMyRegistrations = async (req, res, next) => {
-  if (!requireParticipant(req, res)) return;
-
+  return { festival, events, b };
+}
+async function participants() {
+  return (
+    await User.find({ role: "participant" })
+      .select("name email division")
+      .lean()
+  ).map((u) => ({ ...u, id: String(u._id) }));
+}
+const endpoint = (fn) => async (req, res, next) => {
   try {
-    const registrations = await Registration.find({
-      participant: req.user._id
-    })
-      .sort({ createdAt: -1 })
-      .populate(
-        "event",
-        "code title format fee openingAt closingAt"
-      )
-      .lean();
-
-    return res.status(200).json({
-      registrations: registrations.map((registration) =>
-        toRegistrationResponse(registration, registration.event)
-      )
-    });
-  } catch (error) {
-    return next(error);
+    await fn(req, res);
+  } catch (err) {
+    if (err.httpStatus)
+      return res.status(err.httpStatus).json({ message: err.message });
+    next(err);
   }
 };
+const participant = (req) =>
+  check(req.user.role === "participant", "Participants only", 403);
+const compatible = (x, events) => ({
+  ...x,
+  createdAt: x.time,
+  event: events.find((e) => e.code === x.code),
+});
+export const getMyRegistrations = endpoint(async (req, res) => {
+  participant(req);
+  const { b, events } = await snapshot();
+  res.json({
+    registrations: b.entries
+      .filter((x) => x.members.includes(String(req.user._id)))
+      .reverse()
+      .map((x) => compatible(x, events)),
+  });
+});
+export const overview = endpoint(async (req, res) => {
+  const { b, events, festival } = await snapshot();
+  const time = festival.festivalClock;
+  const me = String(req.user?._id);
+  const owner = req.user?.role === "organizer";
+  if (req.user && !owner) participant(req);
+  const visible = events.filter((e) => !owner || String(e.organizer) === me);
+  const stats = visible.map((e) => ({
+    code: e.code,
+    title: e.title,
+    format: e.format,
+    capacity: e.capacity,
+    fee: e.fee,
+    closingAt: e.closingAt,
+    occupied: occupied(b, e),
+    waiting: queue(b, e).length,
+    open: open(e, time),
+  }));
+  if (!req.user) return res.json({ events: stats });
+  const teams = owner ? [] : b.teams.filter((t) => t.members.includes(me));
+  const invites = owner
+    ? []
+    : b.invites.filter(
+        (i) =>
+          i.to === me ||
+          i.from === me ||
+          (i.status === "Pending" && teams.some((t) => t.id === i.team)),
+      );
+  const entries = b.entries
+    .filter((x) =>
+      owner ? visible.some((e) => e.code === x.code) : x.members.includes(me),
+    )
+    .map((x) => {
+      if (!owner || x.status !== "Waiting") return x;
+      return {
+        ...x,
+        blocked: blockers(b, x),
+        position: queue(b, x).findIndex((y) => y.id === x.id) + 1,
+      };
+    });
+  const ids = new Set(
+    [...entries, ...teams]
+      .flatMap((x) => x.members)
+      .concat(invites.flatMap((i) => [i.to, i.from])),
+  );
+  const names = Object.fromEntries(
+    (await participants())
+      .filter((p) => ids.has(p.id))
+      .map((p) => [p.id, p.name]),
+  );
+  const notices = b.notices.filter((n) => n.recipient === me).reverse();
+  const teamNames = Object.fromEntries(
+    b.teams
+      .filter((t) =>
+        [...entries, ...invites, ...notices].some((x) => x.team === t.id),
+      )
+      .map((t) => [t.id, t.name]),
+  );
+  res.set("Cache-Control", "private, no-store").json({
+    events: stats,
+    entries,
+    teams,
+    invites,
+    notices,
+    names,
+    teamNames,
+    time,
+    me,
+  });
+});
+
+export async function apply(user, input) {
+  // A failed comparison discards all changes including sequence numbers and notices.
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const { festival, b, events } = await snapshot();
+    const x = act(
+      b,
+      events,
+      festival.festivalClock,
+      await participants(),
+      user,
+      input,
+    );
+    if (x === false) return { success: true };
+    const saved = await Festival.updateOne(
+      {
+        _id: festival._id,
+        revision: festival.revision ?? null,
+        festivalClock: festival.festivalClock,
+      },
+      { $set: { book: b }, $inc: { revision: 1 } },
+    );
+    if (saved.matchedCount)
+      return x ? { registration: compatible(x, events) } : { success: true };
+  }
+  check(false, "Festival is busy. Please retry.", 503);
+}
+export const mutate = endpoint(async (req, res) =>
+  res.json(await apply(req.user, req.body ?? {})),
+);
+export const registerForEvent = endpoint(async (req, res) => {
+  participant(req);
+  res.status(201).json(
+    await apply(req.user, {
+      action: "submit",
+      code: req.params.code.trim().toUpperCase(),
+    }),
+  );
+});

@@ -1,3 +1,4 @@
+import { expire } from "../utils/entries.js";
 import Event from "../models/Event.js";
 import Festival, {
   FESTIVAL_DURATION_DAYS,
@@ -287,31 +288,26 @@ export const advanceFestivalClock = async (req, res, next) => {
   }
 
   try {
-    const festival = await Festival.findOne().select("_id festivalClock");
-    if (!festival) {
-      return res.status(404).json({
-        message: "The festival has not been initialized."
-      });
+
+    let updatedFestival;
+    for (let attempt=0; attempt<20 && !updatedFestival; attempt++) {
+      const festival = await Festival.findOne().select("_id festivalClock +book +revision");
+      if (!festival) return res.status(404).json({message:"The festival has not been initialized."});
+      if (nextClock <= festival.festivalClock) return res.status(409).json({message:"Festival clock can only be advanced to a later time."});
+      const changes = {festivalClock:nextClock};
+      if (festival.book) {
+        expire(festival.book, await Event.find({isPublished:true}).lean(), nextClock);
+        changes.book = festival.book;
+      }
+      updatedFestival = await Festival.findOneAndUpdate(
+        {_id:festival._id, revision:festival.revision ?? null, festivalClock:{$lt:nextClock}},
+        {$set:changes,$inc:{revision:1}},
+        {returnDocument:"after",runValidators:true}
+      );
     }
-
-    if (nextClock <= festival.festivalClock) {
-      return res.status(409).json({
-        message: "Festival clock can only be advanced to a later time."
-      });
-    }
-
-    const updatedFestival = await Festival.findOneAndUpdate(
-      {
-        _id: festival._id,
-        festivalClock: { $lt: nextClock }
-      },
-      { $set: { festivalClock: nextClock } },
-      { new: true, runValidators: true }
-    );
-
     if (!updatedFestival) {
-      return res.status(409).json({
-        message: "Festival clock can only be advanced to a later time."
+      return res.status(503).json({
+        message: "Festival is busy. Please retry."
       });
     }
 

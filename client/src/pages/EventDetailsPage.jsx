@@ -1,3 +1,4 @@
+import {Desk} from "./ParticipantDashboardPage.jsx"
 import { useEffect, useState } from "react";
 import PageFrame from "../components/PageFrame.jsx";
 import { apiRequest, getApiErrorMessage } from "../api.js";
@@ -31,7 +32,7 @@ const getCatalogState = async (event, signal) => {
   throw new Error("The event state was not found in the published catalog.");
 };
 
-function EventDetailsPage({ code, navigate }) {
+function EventDetailsPage({ code, navigate, user }) {
   const [result, setResult] = useState(() => ({
     code,
     status: "loading",
@@ -190,7 +191,7 @@ function EventDetailsPage({ code, navigate }) {
             </div>
             <div>
               <dt>Capacity</dt>
-              <dd>{event.capacity} participants</dd>
+              <dd>{event.capacity} entries</dd>
             </div>
             <div>
               <dt>Organizer</dt>
@@ -199,6 +200,7 @@ function EventDetailsPage({ code, navigate }) {
           </dl>
         </aside>
       </div>
+      <Desk code={event.code} user={user} navigate={navigate} />
     </PageFrame>
   );
 }

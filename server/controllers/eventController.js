@@ -95,7 +95,29 @@ const getFestivalRuleError = (event, festival) => {
 };
 
 const getFestival = () =>
-  Festival.findOne().select("firstDate festivalClock datesLocked");
+  Festival.findOne().select("firstDate festivalClock datesLocked +revision");
+
+// Invalidate stale event edits when another organizer or the clock wins the race.
+async function reserveRevision(festival, session) {
+  const result = await Festival.updateOne(
+    { _id: festival._id, revision: festival.revision ?? null,
+      firstDate: festival.firstDate, festivalClock: festival.festivalClock },
+    { $inc: { revision: 1 } }, { session }
+  );
+  if (!result.matchedCount) throw Object.assign(new Error("Refresh the festival and retry."), {status:409});
+}
+
+async function saveEdit(event, festival) {
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      await reserveRevision(festival, session);
+      await event.save({session});
+    });
+  } finally {
+    await session.endSession();
+  }
+}
 
 const isOwnedBy = (event, user) =>
   event.organizer.toString() === user._id.toString();
@@ -560,7 +582,7 @@ export const editEvent = async (req, res, next) => {
     }
 
     event.set(changes);
-    await event.save();
+    await saveEdit(event, festival);
     return res.status(200).json({ event });
   } catch (error) {
     if (error.name === "ValidationError") {
@@ -633,6 +655,7 @@ export const publishEvent = async (req, res, next) => {
     try {
       session = await mongoose.startSession();
       await session.withTransaction(async () => {
+        await reserveRevision(festival, session);
         event.isPublished = true;
         await event.save({ session });
 
@@ -692,7 +715,7 @@ export const unpublishEvent = async (req, res, next) => {
     }
 
     event.isPublished = false;
-    await event.save();
+    await saveEdit(event, festival);
     return res.status(200).json({ event });
   } catch (error) {
     if (error.name === "ValidationError") {

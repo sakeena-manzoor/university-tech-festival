@@ -12,6 +12,8 @@ import UsersPage from "./pages/UsersPage.jsx";
 import JudgeIdentityPage from "./pages/JudgeIdentityPage.jsx";
 
 export const routes = [
+  ...["entries","teams","invitations","notifications"].map(path=>({path:"/"+path,title:path,roles:["participant"],component:ParticipantDashboardPage})),
+  {path:"/organizer/entries",title:"Entries",roles:["organizer"],component:ParticipantDashboardPage},
   { path: "/", title: "Home", component: HomePage },
   { path: "/events", title: "Events", component: EventsPage },
   {

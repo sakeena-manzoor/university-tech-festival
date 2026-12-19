@@ -27,6 +27,8 @@ const originalEventFind = Event.find;
 const originalEventFindOne = Event.findOne;
 const originalEventSave = Event.prototype.save;
 const originalFestivalFindOne = Festival.findOne;
+const originalUpdate = Festival.updateOne;
+Festival.updateOne = async () => ({matchedCount:1});
 const originalFestivalSave = Festival.prototype.save;
 
 let eventSaveCount = 0;
@@ -470,6 +472,7 @@ try {
   Event.findOne = originalEventFindOne;
   Event.prototype.save = originalEventSave;
   Festival.findOne = originalFestivalFindOne;
+  Festival.updateOne = originalUpdate;
   Festival.prototype.save = originalFestivalSave;
 
   if (originalJwtSecret === undefined) {

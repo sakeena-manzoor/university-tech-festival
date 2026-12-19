@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { apiRequest } from "../api.js";
+import { formatPakistanDateTime } from "../dateTime.js";
 import Navigation from "./Navigation.jsx";
 
 function AppShell({
@@ -6,8 +9,24 @@ function AppShell({
   user,
   sessionNotice,
   onNavigate,
-  onSignOut
+  onSignOut,
 }) {
+  const [clock, setClock] = useState("");
+  const showClock = ["/organizer/dashboard", "/judge"].includes(
+    currentPath.replace(/\/$/, ""),
+  );
+  useEffect(() => {
+    if (!showClock) return;
+    const controller = new AbortController();
+    apiRequest("/api/festival", { signal: controller.signal })
+      .then(({ festival }) =>
+        setClock(formatPakistanDateTime(festival.festivalClock)),
+      )
+      .catch((error) => {
+        if (!controller.signal.aborted) setClock(error.message);
+      });
+    return () => controller.abort();
+  }, [showClock, currentPath]);
   const handleBrandClick = (event) => {
     if (
       event.button !== 0 ||
@@ -50,6 +69,11 @@ function AppShell({
           <div className="session-notice" role="alert">
             {sessionNotice}
           </div>
+        )}
+        {user && showClock && (
+          <p className="notice-banner">
+            Festival clock &middot; {clock || "Loading..."}
+          </p>
         )}
         {children}
       </main>
