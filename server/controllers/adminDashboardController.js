@@ -5,7 +5,7 @@ import { getEventState } from "../utils/eventState.js";
 export const getAdminEventCounts = async (req, res, next) => {
   try {
     const festival = await Festival.findOne()
-      .select("festivalClock")
+      .select("festivalClock +book")
       .lean();
     if (!festival) {
       return res.status(409).json({
@@ -21,7 +21,7 @@ export const getAdminEventCounts = async (req, res, next) => {
     }
 
     const events = await Event.find({})
-      .select("openingAt closingAt isPublished")
+      .select("code openingAt closingAt isPublished")
       .lean();
     const counts = {
       Draft: 0,
@@ -31,7 +31,7 @@ export const getAdminEventCounts = async (req, res, next) => {
     };
 
     for (const event of events) {
-      counts[getEventState(event, festivalClock)] += 1;
+      counts[festival.book?.program?.some(p=>p.code===event.code&&p.canceled)?"Closed":getEventState(event, festivalClock)] += 1;
     }
 
     return res.status(200).json({

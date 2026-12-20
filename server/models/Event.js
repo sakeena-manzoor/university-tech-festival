@@ -110,6 +110,8 @@ eventSchema.pre("validate", function () {
   }
 });
 
+eventSchema.index({ isPublished: 1, organizer: 1, format: 1 });
+eventSchema.index({ organizer: 1, code: 1 });
 const Event = mongoose.model("Event", eventSchema);
 
 export default Event;

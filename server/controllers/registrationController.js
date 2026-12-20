@@ -12,6 +12,9 @@ import {
   blockers,
 } from "../utils/entries.js";
 
+import { createHash } from "node:crypto";
+import { bill, allocation, clash } from "../utils/ledger.js";
+import { operate, view } from "../utils/program.js";
 async function snapshot() {
   const festival = await Festival.findOne().select("+book +revision").lean();
   check(festival, "Festival clock is not configured");
@@ -35,6 +38,11 @@ async function snapshot() {
       });
     }
   }
+  for (const x of b.entries)
+    if (x.confirmed != null && !b.bills?.some((i) => i.id === x.id)) {
+      const e = events.find((e) => e.code === x.code);
+      if (e) bill(b, x, e, festival.festivalClock);
+    }
   return { festival, events, b };
 }
 async function participants() {
@@ -77,17 +85,28 @@ export const overview = endpoint(async (req, res) => {
   const owner = req.user?.role === "organizer";
   if (req.user && !owner) participant(req);
   const visible = events.filter((e) => !owner || String(e.organizer) === me);
-  const stats = visible.map((e) => ({
-    code: e.code,
-    title: e.title,
-    format: e.format,
-    capacity: e.capacity,
-    fee: e.fee,
-    closingAt: e.closingAt,
-    occupied: occupied(b, e),
-    waiting: queue(b, e).length,
-    open: open(e, time),
-  }));
+  const stats = visible.map((e) => {
+    const p = allocation(b, e.code),
+      slot = p?.slot;
+    return {
+      code: e.code,
+      title: e.title,
+      format: e.format,
+      capacity: e.capacity,
+      fee: e.fee,
+      closingAt: e.closingAt,
+      occupied: occupied(b, e),
+      waiting: queue(b, e).length,
+      open: !p?.canceled && open(e, time),
+      canceled: Boolean(p?.canceled),
+      session: slot && {
+        day: slot.day,
+        start: slot.start,
+        end: slot.end,
+        venue: b.venues.find((v) => v.id === slot.venue)?.name,
+      },
+    };
+  });
   if (!req.user) return res.json({ events: stats });
   const teams = owner ? [] : b.teams.filter((t) => t.members.includes(me));
   const invites = owner
@@ -106,7 +125,11 @@ export const overview = endpoint(async (req, res) => {
       if (!owner || x.status !== "Waiting") return x;
       return {
         ...x,
-        blocked: blockers(b, x),
+        blocked: x.members.filter(
+          (m) =>
+            blockers(b, x).includes(m) ||
+            clash(b, { code: x.code, members: [m] }),
+        ),
         position: queue(b, x).findIndex((y) => y.id === x.id) + 1,
       };
     });
@@ -141,19 +164,75 @@ export const overview = endpoint(async (req, res) => {
   });
 });
 
-export async function apply(user, input) {
+export const program = endpoint(async (req, res) => {
+  const people = ["organizer", "admin"].includes(req.user?.role)
+    ? await User.find({}).select("_id name role").lean()
+    : [];
+  res
+    .set("Cache-Control", "private, no-store")
+    .json(view(await snapshot(), req.user, req.query, people));
+});
+export const change = endpoint(async (req, res) =>
+  res.json(await apply(req.user, req.body ?? {}, true)),
+);
+export async function apply(user, input, task3 = false) {
+  check(
+    typeof input.action === "string" && !Array.isArray(input),
+    "Supply an action",
+    400,
+  );
+  const key = input.transactionId;
+  if (task3 || key !== undefined)
+    check(
+      typeof key === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(key),
+      "Supply a transaction ID",
+      400,
+    );
+  const digest =
+    key &&
+    createHash("sha256")
+      .update(
+        JSON.stringify([String(user._id), task3, input], (_, v) =>
+          v && typeof v === "object" && !Array.isArray(v)
+            ? Object.fromEntries(
+                Object.keys(v)
+                  .sort()
+                  .map((k) => [k, v[k]]),
+              )
+            : v,
+        ),
+      )
+      .digest("hex");
   // A failed comparison discards all changes including sequence numbers and notices.
   for (let attempt = 0; attempt < 30; attempt++) {
     const { festival, b, events } = await snapshot();
-    const x = act(
-      b,
-      events,
-      festival.festivalClock,
-      await participants(),
-      user,
-      input,
-    );
-    if (x === false) return { success: true };
+    const prior = b.receipts?.find((r) => r.key === key);
+    if (prior) {
+      check(prior.digest === digest, "Transaction ID already used");
+      return prior.result;
+    }
+    const x = task3
+      ? operate(
+          { festival, b, events },
+          user,
+          input,
+          input.action === "schedule"
+            ? await User.find({ role: "judge" }).select("_id").lean()
+            : [],
+        )
+      : act(
+          b,
+          events,
+          festival.festivalClock,
+          await participants(),
+          user,
+          input,
+        );
+    if (x === false && !key) return { success: true };
+    const result = x
+      ? { registration: compatible(x, events) }
+      : { success: true, ...(key ? { transactionId: key } : {}) };
+    if (key) (b.receipts ??= []).push({ key, digest, result });
     const saved = await Festival.updateOne(
       {
         _id: festival._id,
@@ -162,8 +241,7 @@ export async function apply(user, input) {
       },
       { $set: { book: b }, $inc: { revision: 1 } },
     );
-    if (saved.matchedCount)
-      return x ? { registration: compatible(x, events) } : { success: true };
+    if (saved.matchedCount) return result;
   }
   check(false, "Festival is busy. Please retry.", 503);
 }
@@ -176,6 +254,7 @@ export const registerForEvent = endpoint(async (req, res) => {
     await apply(req.user, {
       action: "submit",
       code: req.params.code.trim().toUpperCase(),
+      transactionId: req.body?.transactionId,
     }),
   );
 });

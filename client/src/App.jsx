@@ -15,7 +15,7 @@ const roleLandingPaths = {
   participant: "/participant/dashboard",
   organizer: "/organizer/dashboard",
   admin: "/admin/dashboard",
-  judge: "/judge"
+  judge: "/workspace"
 };
 
 function App() {
@@ -166,7 +166,7 @@ function App() {
           </button>
         </PageFrame>
       ) : (
-        <View
+        <View key={pathname}
           code={route.params?.code}
           navigate={navigate}
           user={user}

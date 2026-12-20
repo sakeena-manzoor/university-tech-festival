@@ -63,7 +63,9 @@ function Navigation({ currentPath, user, onNavigate, onSignOut }) {
       window.removeEventListener("festival-change", refresh);
     };
   }, [role, currentPath, user]);
-  const links = roleLinks[role] ?? roleLinks.guest;
+  const links = [...(roleLinks[role] ?? roleLinks.guest)]
+links.splice(1,0,{href:"/program",label:"Program"})
+if(user)links.splice(2,0,{href:"/workspace",label:({participant:"My festival",organizer:"Sessions",admin:"Operations",judge:"Judging"})[role]})
 
   const handleLinkClick = (event, href) => {
     if (

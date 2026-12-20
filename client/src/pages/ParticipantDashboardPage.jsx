@@ -68,7 +68,13 @@ export function Desk({ user, navigate, code, page }) {
     try {
       await apiRequest("/api/registrations/actions/apply", {
         method: "POST",
-        body: { action, code: item.code, id: item.id, value },
+        body: {
+          transactionId: crypto.randomUUID(),
+          action,
+          code: item.code,
+          id: item.id,
+          value,
+        },
       });
       window.dispatchEvent(new Event("festival-change"));
       try {
@@ -247,14 +253,32 @@ export function Desk({ user, navigate, code, page }) {
           </h2>
           <p>
             {e.format} · {e.occupied}/{e.capacity} confirmed ·{" "}
-            {e.capacity - e.occupied} vacant · {e.waiting} waiting
+            {e.canceled ? 0 : e.capacity - e.occupied} vacant · {e.waiting}{" "}
+            waiting
           </p>
           {!code && (
             <p>
               {formatPkrFee(e.fee)} &middot; Closes {date(e.closingAt)}
             </p>
           )}
-          {!e.open && <p>Registration is outside its open window.</p>}
+          {!e.canceled && (
+            <p>
+              {e.session
+                ? [
+                    e.session.day,
+                    e.session.start + "-" + e.session.end + " PKT",
+                    e.session.venue,
+                  ].join(" / ")
+                : "Unscheduled"}
+            </p>
+          )}
+          {!e.open && (
+            <p>
+              {e.canceled
+                ? "Event canceled."
+                : "Registration is outside its open window."}
+            </p>
+          )}
           {personal && (
             <p>Your status · {current?.status || "No active entry"}</p>
           )}

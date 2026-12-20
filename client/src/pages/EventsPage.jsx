@@ -120,7 +120,7 @@ function EventsPage({ navigate }) {
             <option value="">All states</option>
             <option value="Upcoming">Upcoming</option>
             <option value="Open">Open</option>
-            <option value="Closed">Closed</option>
+            <option value="Closed">Closed</option><option value="Canceled">Canceled</option>
           </select>
         </div>
         <div className="field">

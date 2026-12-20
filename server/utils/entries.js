@@ -1,4 +1,5 @@
-﻿export const emptyBook = () => ({
+﻿import { allocation, clash, bill, revoke, audit } from "./ledger.js";
+export const emptyBook = () => ({
   seq: 0,
   entries: [],
   teams: [],
@@ -20,7 +21,7 @@ export const queue = (b, e) =>
     .filter((x) => x.code === e.code && x.status === "Waiting")
     .sort((a, z) => rank(a) - rank(z) || a.id - z.id);
 
-function notice(b, x, action, time, recipients = x.members) {
+export function notice(b, x, action, time, recipients = x.members) {
   for (const recipient of recipients)
     b.notices.push({
       id: ++b.seq,
@@ -54,15 +55,25 @@ export function expire(b, events, next) {
 // Each promotion only reduces eligibility, so skipped claims stay blocked throughout this pass.
 export function settle(b, events, time) {
   const ordered = events
-    .filter((e) => open(e, time))
+    .filter((e) => open(e, time) && !allocation(b, e.code)?.canceled)
     .sort((a, z) => z.fee - a.fee || (a.code < z.code ? -1 : 1));
   for (const e of ordered) {
     let seats = e.capacity - occupied(b, e);
     for (const x of queue(b, e)) {
       if (seats <= 0) break;
-      if (blockers(b, x).length) continue;
+      if (blockers(b, x).length || clash(b, x)) continue;
       x.status = "Confirmed";
       x.confirmed = time;
+      bill(b, x, e, time);
+      audit(
+        b,
+        x.code,
+        "promotion",
+        "System",
+        time,
+        { id: x.id, status: "Waiting" },
+        { id: x.id, status: x.status },
+      );
       notice(b, x, "Promoted", time);
       seats--;
     }
@@ -101,7 +112,12 @@ export function act(
   }
   const e = events.find((e) => e.code === code && e.isPublished);
   check(e, "Published event not found", 404);
-  check(open(e, time), "Registration is not open");
+  check(
+    !allocation(b, code)?.canceled &&
+      !allocation(b, code)?.attendance &&
+      open(e, time),
+    "Registration is not open",
+  );
   const entries = b.entries.filter((x) => x.code === code && active(x));
   if (action === "withdraw") {
     const x = entries.find((x) => x.id === id);
@@ -115,6 +131,7 @@ export function act(
     check(participant || reason, "Provide a withdrawal reason");
     finish(x, "Withdrawn", time);
     x.reason = reason;
+    revoke(b, x, !participant, time, me);
     notice(b, x, reason ? "Withdrawn - " + reason : "Withdrawn", time);
     settle(b, events, time);
     return;
@@ -239,7 +256,10 @@ export function act(
     status: full ? "Waiting" : "Confirmed",
     confirmed: full ? null : time,
   };
+  check(full || !clash(b, x), "A member has an overlapping session");
   b.entries.push(x);
+  audit(b, code, "entry", me, time, null, { id: x.id, status: x.status });
+  bill(b, x, e, time);
   pending
     .filter((i) => i.team === t?.id)
     .forEach((i) => finish(i, "Expired", time));

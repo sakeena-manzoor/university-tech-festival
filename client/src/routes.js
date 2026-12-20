@@ -11,7 +11,10 @@ import AdminDashboardPage from "./pages/AdminDashboardPage.jsx";
 import UsersPage from "./pages/UsersPage.jsx";
 import JudgeIdentityPage from "./pages/JudgeIdentityPage.jsx";
 
+import Program from "./pages/Program.jsx"
 export const routes = [
+{path:"/program",title:"Program",component:Program},
+{path:"/workspace",title:"My festival",roles:["participant","organizer","admin","judge"],component:Program},
   ...["entries","teams","invitations","notifications"].map(path=>({path:"/"+path,title:path,roles:["participant"],component:ParticipantDashboardPage})),
   {path:"/organizer/entries",title:"Entries",roles:["organizer"],component:ParticipantDashboardPage},
   { path: "/", title: "Home", component: HomePage },

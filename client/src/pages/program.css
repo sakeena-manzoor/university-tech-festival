@@ -1,0 +1,141 @@
+.program {
+  max-width: 1120px;
+  width: 94%;
+  margin: 2rem auto 5rem;
+  overflow-wrap: anywhere;
+}
+.program header,
+.program article {
+  border-radius: 20px;
+  padding: clamp(16px, 3vw, 34px);
+  margin: 18px 0;
+  background: white;
+  box-shadow: 0 6px 24px #0c22390b;
+  border: 1px solid var(--line);
+}
+.program header {
+  background: linear-gradient(110deg, var(--navy), var(--blue));
+  color: white;
+}
+.program header small {
+  color: var(--cyan);
+}
+.program h1 {
+  font-size: clamp(26px, 4vw, 44px);
+  letter-spacing: -0.035em;
+  margin: 0.5em 0;
+}
+.program h2 {
+  margin: 0.45em 0;
+  color: var(--navy);
+}
+.program small {
+  font-weight: 750;
+  color: var(--blue);
+  letter-spacing: 0.06em;
+}
+.program fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.program section,
+.program details {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding: 12px 0;
+}
+.program form,
+.program .line,
+.program nav {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.program .line form {
+  margin: 0;
+}
+.program label,
+.program .figures div {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: #475e75;
+  font-weight: 600;
+  text-transform: capitalize;
+  max-width: 100%;
+  min-width: 0;
+}
+.program input,
+.program select,
+.program button {
+  border-radius: 9px;
+  padding: 10px 12px;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #bfcfdb;
+  background: white;
+  color: var(--ink);
+}
+.program button,
+.program summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.program button {
+  background: var(--blue);
+  color: white;
+  border-color: transparent;
+}
+.program button:hover,
+.program button[aria-pressed="true"],
+.program header button {
+  background: var(--cyan);
+  color: var(--navy);
+}
+.program button:disabled {
+  opacity: 0.6;
+}
+.program .figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+}
+.program .figures div {
+  background: #eff7fa;
+  padding: 14px;
+  border-radius: 10px;
+}
+.program .figures strong {
+  font-size: 1.1rem;
+  color: var(--navy);
+}
+.program .scroll,
+.program pre {
+  overflow: auto;
+}
+.program table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+.program td,
+.program th {
+  border-bottom: 1px solid var(--line);
+  padding: 12px;
+}
+.program .warning {
+  position: fixed;
+  right: 3vw;
+  max-width: 90vw;
+  box-shadow: 0 8px 20px #192b3e24;
+  top: 85px;
+  z-index: 5;
+  background: #ffedeb;
+  color: #912924;
+  padding: 16px;
+  border-radius: 10px;
+}

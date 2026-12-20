@@ -57,29 +57,33 @@ A full-stack MERN application for managing a university technology festival, its
 
 Blocked waiting entries retain their original queue position. Eligible entries can be promoted without displacing existing confirmations.
 
-## Instructor Evaluation
+## Task 3 ? Program, finance and results
 
-Use these test accounts to sign in during the evaluation. Keep this copy private and remove the passwords before publishing to GitHub.
+Visit /program for the three-day program and publication history. Sign in and open /workspace for the participant timetable and statements, organizer sessions and attendance, judging desk or administrator operations. Judge accounts are managed under Users. Notifications remain in the participant Inbox.
 
-| Role | Email | Password |
-| --- | --- | --- |
-| Admin | `sakeenamanzoor300107@gmail.com` | `sakeena300107` |
-| Organizer 1 | `mehrozmnzr@gmail.com` | `1111111111` |
-| Organizer 2 | `jiaali@gmail.com` | `22222222222` |
-| Participant A | `utf.p28.a@example.com` | `PRwuj2RoVIESpr/7A7fwppYYJrjI` |
-| Participant B | `utf.p28.b@example.com` | `m8ToC37/YUqa1DtKsBSFleTUSm2B` |
-| Participant C | `utf.p28.c@example.com` | `/xFLzOG51BUQhTEqAv2P4jTj7eDW` |
+See [API operations](API.md) and the [P28 verification and submission checklist](TASK3.md). Existing assessment credentials previously in documentation should be considered exposed and rotated by the account owner. Store replacement credentials outside the repository.
 
-Suggested demonstration:
+### Assessment and API
 
-1. Sign in as a participant and review the dashboard and remaining allowance.
-2. Browse open workshop WS103 and open competition CP101.
-3. Request an individual workshop place or use the prepared demonstration team for a competition.
-4. Review entry history, invitations and notifications.
-5. Sign in as an organizer to inspect their own event entries.
-6. Sign in as the administrator to review festival settings and user management.
+- Website https://university-tech-festival-drlm.vercel.app/
+- API https://university-tech-festival-drlm.vercel.app/api
+- Repository https://github.com/sakeena-manzoor/university-tech-festival
 
-At the time of Task 2 deployment verification, the stored festival clock was **30 December 2026, 11:00 AM PKT**, and WS103 and CP101 were open. Event availability depends on the stored festival clock.
+Use the private assessment handoff for the admin, organizer, participant and three distinct judge logins. Never paste credentials into an issue or commit. Run the disposable demo below for workflows that would otherwise require advancing the live clock.
+
+| P28 rule | Applied behavior |
+| --- | --- |
+| Sessions | Three days, 09:00 to 18:00 PKT, half-hour boundaries. Adjacent sessions allowed. Reserve one seat per workshop place or five per team capacity. |
+| Invoices | 25% off strictly before the registration midpoint at confirmation. Whole PKR half-up. One pending payment, globally unique references. |
+| Refunds | 60% voluntary or 100% organizer withdrawal. Cancellation replaces entitlement with 100% of verified receipts less installments already paid. |
+| Competition | Three distinct judges. Captain and at least 75% present rounded upward. Design 45%, Execution 20%, Impact 35%. Exact totals, then Execution, then entry order. |
+| Appeals | One criterion per ranked team by its captain within 12 festival hours of first publication, exclusive end. Accepted decisions publish a complete new version. |
+
+### Disposable instructor demo
+
+Build the client and install the isolated test dependencies as described under Testing. In PowerShell set TESTDIR as shown there. Set P28_DEMO_PASSWORD to a fresh local-only 16 to 72 byte password via a private environment manager. Run `node server/scripts/demo.js` and open its loopback URL. The demo starts a temporary MongoDB replica set with a random JWT signing key. It ignores the configured application database. Stop with Ctrl+C. Use `node server/scripts/demo.js --check` for an automated setup check.
+
+The local-only identifiers are admin, organizer, judge1 through judge3 and p1 through p6 followed by the domain demo.example.edu. Use the temporary local password only in this isolated process. Sign in as p1 to pay for PAY or p2 to inspect a pending payment. As organizer finalize CHECK attendance. Judges can evaluate BUILD and its owner can publish it. As admin decide the pending DESIGN appeal and compare both publications on /program. The clock starts at 11:00 PKT on January 4, 2027. Production records are never needed for this demo.
 
 ## Local Development
 

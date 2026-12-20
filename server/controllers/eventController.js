@@ -8,9 +8,9 @@ const publicEventFields =
 const dateTimeWithZone =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:\d{2})$/i;
 const pageSize = 6;
-const stateOrder = { Upcoming: 0, Closed: 1, Open: 2 };
+const stateOrder = { Upcoming: 0, Closed: 1, Open: 2, Canceled: 3 };
 const allowedFormats = ["Workshop", "Competition"];
-const allowedStates = ["Upcoming", "Open", "Closed"];
+const allowedStates = ["Upcoming", "Open", "Closed", "Canceled"];
 const allowedSorts = ["fee-asc", "fee-desc", "closing-asc", "closing-desc"];
 
 const isObjectBody = (body) =>
@@ -95,7 +95,7 @@ const getFestivalRuleError = (event, festival) => {
 };
 
 const getFestival = () =>
-  Festival.findOne().select("firstDate festivalClock datesLocked +revision");
+  Festival.findOne().select("firstDate festivalClock datesLocked +revision +book");
 
 // Invalidate stale event edits when another organizer or the clock wins the race.
 async function reserveRevision(festival, session) {
@@ -105,6 +105,20 @@ async function reserveRevision(festival, session) {
     { $inc: { revision: 1 } }, { session }
   );
   if (!result.matchedCount) throw Object.assign(new Error("Refresh the festival and retry."), {status:409});
+}
+
+function allocationError(event, festival) {
+  const record = festival.book?.program?.find(p => p.code === event.code);
+  if (record?.canceled) return "Canceled events are permanent.";
+  if (!record?.slot) return null;
+  if (!event.isPublished || event.isModified("format")) {
+    return "An allocated event must remain published in its scheduled format.";
+  }
+  const venue = festival.book.venues.find(v => v.id === record.slot.venue);
+  if (event.capacity * (event.format === "Competition" ? 5 : 1) > venue.seats) {
+    return "The current venue is too small for that capacity.";
+  }
+  return null;
 }
 
 async function saveEdit(event, festival) {
@@ -138,7 +152,7 @@ const getOwnedEvent = async (code, user, res) => {
   return event;
 };
 
-const hasTooManyPublishedCompetitions = async (candidate) => {
+const hasTooManyPublishedCompetitions = async (candidate, festival) => {
   if (!candidate.isPublished || candidate.format !== "Competition") {
     return false;
   }
@@ -149,10 +163,10 @@ const hasTooManyPublishedCompetitions = async (candidate) => {
     isPublished: true,
     _id: { $ne: candidate._id }
   })
-    .select("openingAt closingAt")
+    .select("code openingAt closingAt")
     .lean();
 
-  const timePoints = [...existingEvents, candidate].flatMap((event) => [
+  const timePoints = [...existingEvents.filter(e=>!festival.book?.program?.some(p=>p.code===e.code&&p.canceled)), candidate].flatMap((event) => [
     { time: event.openingAt.getTime(), change: 1 },
     { time: event.closingAt.getTime(), change: -1 }
   ]);
@@ -238,7 +252,7 @@ export const getPublishedEvents = async (req, res, next) => {
 
   try {
     const festival = await Festival.findOne()
-      .select("festivalClock")
+      .select("festivalClock +book")
       .lean();
     if (!festival) {
       return res.status(409).json({
@@ -269,7 +283,7 @@ export const getPublishedEvents = async (req, res, next) => {
       )
       .map((event) => ({
         ...event,
-        state: getEventState(event, festivalClock)
+        state: festival.book?.program?.some(p=>p.code===event.code&&p.canceled)?"Canceled":getEventState(event, festivalClock)
       }))
       .filter((event) => !hasState || event.state === query.state);
 
@@ -312,7 +326,7 @@ export const getPublishedEvents = async (req, res, next) => {
 export const getHomeData = async (req, res, next) => {
   try {
     const festival = await Festival.findOne()
-      .select("festivalClock")
+      .select("festivalClock +book")
       .lean();
     if (!festival) {
       return res.status(409).json({
@@ -331,7 +345,7 @@ export const getHomeData = async (req, res, next) => {
       .select("code title closingAt")
       .lean();
     const nextDeadlines = publishedEvents
-      .filter((event) => new Date(event.closingAt) > festivalClock)
+      .filter((event) => !festival.book?.program?.some(p=>p.code===event.code&&p.canceled)&&new Date(event.closingAt) > festivalClock)
       .sort(
         (first, second) =>
           compareClosingTimes(first, second) ||
@@ -574,7 +588,7 @@ export const editEvent = async (req, res, next) => {
       return res.status(400).json({ message: festivalRuleError });
     }
 
-    if (await hasTooManyPublishedCompetitions(candidate)) {
+    if (await hasTooManyPublishedCompetitions(candidate, festival)) {
       return res.status(409).json({
         message:
           "This change would create more than two overlapping published competitions for the organizer."
@@ -582,6 +596,8 @@ export const editEvent = async (req, res, next) => {
     }
 
     event.set(changes);
+    const conflict = allocationError(event, festival);
+    if (conflict) return res.status(409).json({message: conflict});
     await saveEdit(event, festival);
     return res.status(200).json({ event });
   } catch (error) {
@@ -643,7 +659,7 @@ export const publishEvent = async (req, res, next) => {
       ...event.toObject(),
       isPublished: true
     });
-    if (await hasTooManyPublishedCompetitions(candidate)) {
+    if (await hasTooManyPublishedCompetitions(candidate, festival)) {
       return res.status(409).json({
         message:
           "This publication would create more than two overlapping published competitions for the organizer."
@@ -715,6 +731,8 @@ export const unpublishEvent = async (req, res, next) => {
     }
 
     event.isPublished = false;
+    const conflict = allocationError(event, festival);
+    if (conflict) return res.status(409).json({message: conflict});
     await saveEdit(event, festival);
     return res.status(200).json({ event });
   } catch (error) {

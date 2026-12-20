@@ -6,7 +6,7 @@ const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const getFestivalClock = async (res) => {
   const festival = await Festival.findOne()
-    .select("festivalClock")
+    .select("festivalClock +book")
     .lean();
 
   if (!festival) {
@@ -20,7 +20,7 @@ const getFestivalClock = async (res) => {
     return null;
   }
 
-  return festivalClock;
+  return { festivalClock, canceled: new Set(festival.book?.program?.filter(p=>p.canceled).map(p=>p.code)) };
 };
 
 const getOrganizerEvents = async (organizerId, search) => {
@@ -56,11 +56,12 @@ const toManagedEvent = (event, festivalClock) => ({
 
 export const getOrganizerDashboard = async (req, res, next) => {
   try {
-    const festivalClock = await getFestivalClock(res);
-    if (!festivalClock) return;
+    const info = await getFestivalClock(res);
+    if (!info) return;
+    const {festivalClock, canceled}=info;
 
     const events = await Event.find({ organizer: req.user._id })
-      .select("openingAt closingAt isPublished")
+      .select("code openingAt closingAt isPublished")
       .lean();
     const counts = {
       Draft: 0,
@@ -70,7 +71,7 @@ export const getOrganizerDashboard = async (req, res, next) => {
     };
 
     for (const event of events) {
-      counts[getEventState(event, festivalClock)] += 1;
+      counts[canceled.has(event.code)?"Closed":getEventState(event, festivalClock)] += 1;
     }
 
     return res.status(200).json({
@@ -91,15 +92,16 @@ export const listOrganizerEvents = async (req, res, next) => {
   }
 
   try {
-    const festivalClock = await getFestivalClock(res);
-    if (!festivalClock) return;
+    const info = await getFestivalClock(res);
+    if (!info) return;
+    const {festivalClock, canceled}=info;
 
     const search =
       typeof req.query.search === "string" ? req.query.search.trim() : "";
     const events = await getOrganizerEvents(req.user._id, search);
 
     return res.status(200).json({
-      events: events.map((event) => toManagedEvent(event, festivalClock))
+      events: events.map((event) => ({...toManagedEvent(event, festivalClock),...(canceled.has(event.code)?{state:"Canceled"}:{})}))
     });
   } catch (error) {
     return next(error);

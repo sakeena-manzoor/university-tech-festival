@@ -14,7 +14,7 @@ const emptyForm = {
   closingAt: ""
 };
 
-const eventStates = ["Draft", "Upcoming", "Open", "Closed"];
+const eventStates = ["Draft", "Upcoming", "Open", "Closed", "Canceled"];
 
 const toPakistanDateTimeInput = (value) => {
   const date = new Date(value);
@@ -529,7 +529,7 @@ function ManageEventsPage({ navigate }) {
                       <button
                         className="button button-outline"
                         type="button"
-                        onClick={() => openEditForm(event)}
+                        disabled={event.state === "Canceled"} onClick={() => openEditForm(event)}
                       >
                         Edit
                       </button>
